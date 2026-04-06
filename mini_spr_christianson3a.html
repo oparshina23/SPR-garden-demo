@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini SPR – Christianson et al. (2001) Exp. 3a</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f7f7f5;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+#app{width:100%;max-width:680px}
+.screen{display:none;flex-direction:column;align-items:center;text-align:center;min-height:360px;justify-content:center}
+.screen.active{display:flex}
+h2{font-size:18px;font-weight:500;color:#1a1a1a;margin-bottom:1rem}
+p.sub{font-size:14px;color:#555;line-height:1.7;max-width:500px;margin-bottom:.75rem}
+button.btn{background:#fff;border:0.5px solid #ccc;border-radius:8px;padding:10px 28px;font-size:14px;cursor:pointer;color:#1a1a1a;transition:background .15s;margin-top:.5rem}
+button.btn:hover{background:#f0f0ef}
+.fix{font-size:44px;color:#888;margin-bottom:1rem}
+#word-box{font-size:30px;font-weight:500;color:#1a1a1a;min-height:56px;display:flex;align-items:center;justify-content:center;min-width:280px;letter-spacing:.02em;margin-bottom:2rem}
+.hint{font-size:13px;color:#bbb}
+.prog-wrap{width:100%;max-width:520px;height:3px;background:#e0deda;border-radius:2px;margin-bottom:2.5rem;overflow:hidden}
+.prog-fill{height:100%;background:#999;border-radius:2px;transition:width .3s}
+#ctr{font-size:12px;color:#aaa;position:fixed;top:1rem;right:1.25rem}
+#q-text{font-size:16px;color:#1a1a1a;max-width:480px;line-height:1.6;margin-bottom:2rem}
+.btn-row{display:flex;gap:12px}
+.results-wrap{width:100%;max-width:640px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1.5rem}
+.card{background:#fff;border:0.5px solid #ddd;border-radius:10px;padding:1rem;text-align:center}
+.card-label{font-size:12px;color:#888;margin-bottom:6px}
+.card-val{font-size:26px;font-weight:500;color:#1a1a1a}
+.card-sub{font-size:12px;color:#aaa;margin-top:3px}
+.chart-box{background:#fff;border:0.5px solid #e0deda;border-radius:10px;padding:1.25rem;margin-bottom:1rem}
+.chart-title{font-size:13px;font-weight:500;color:#555;margin-bottom:1rem;text-align:left}
+.legend{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:#666}
+.dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.rtable{width:100%;border-collapse:collapse;font-size:13px}
+.rtable th{text-align:left;padding:8px 10px;border-bottom:0.5px solid #eee;font-weight:500;color:#666}
+.rtable td{padding:8px 10px;border-bottom:0.5px solid #eee;color:#1a1a1a}
+.rtable tr:last-child td{border-bottom:none}
+.gp-color{color:#378ADD}
+.ctrl-color{color:#1D9E75}
+.diff-pos{color:#D85A30}
+.diff-neg{color:#1D9E75}
+.cond-badge{display:inline-block;font-size:11px;padding:2px 10px;border-radius:20px;margin-bottom:1.2rem;font-weight:500}
+.badge-gp{background:#E6F1FB;color:#185FA5}
+.badge-ctrl{background:#E1F5EE;color:#0F6E56}
+</style>
+</head>
+<body>
+<span id="ctr"></span>
+<div id="app">
+
+<!-- INTRO -->
+<div id="s-intro" class="screen active">
+  <h2>Self-paced reading</h2>
+  <p class="sub">Press <strong>Space</strong> to reveal one word at a time. Read each sentence carefully for comprehension.</p>
+  <p class="sub">After each sentence you will answer a yes/no comprehension question.</p>
+  <p class="sub" style="font-size:12px;color:#aaa">12 trials · Christianson et al. (2001) Exp. 3a stimuli · RAT verbs</p>
+  <button class="btn" id="start-btn">Begin</button>
+</div>
+
+<!-- FIXATION -->
+<div id="s-fix" class="screen">
+  <div class="prog-wrap"><div class="prog-fill" id="p1"></div></div>
+  <div class="fix">+</div>
+</div>
+
+<!-- TRIAL -->
+<div id="s-trial" class="screen">
+  <div class="prog-wrap"><div class="prog-fill" id="p2"></div></div>
+  <div id="word-box"></div>
+  <p class="hint">Press Space to advance</p>
+</div>
+
+<!-- QUESTION -->
+<div id="s-q" class="screen">
+  <div class="prog-wrap"><div class="prog-fill" id="p3"></div></div>
+  <p id="q-text"></p>
+  <div class="btn-row">
+    <button class="btn" id="yes-btn">Yes</button>
+    <button class="btn" id="no-btn">No</button>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="s-results" class="screen" style="padding:1rem 0">
+  <h2 style="margin-bottom:1.5rem">Results</h2>
+  <div id="res" class="results-wrap"></div>
+  <button class="btn" id="restart-btn" style="margin-top:1rem">Start over</button>
+</div>
+
+</div>
+
+<script>
+// 12 items: 6 GP (subordinate-matrix, no comma) + 6 Control (matrix-subordinate, no comma)
+// RAT verbs only. Correct answer to probe question is always "No" (the verb's object is the RC subject, not a true object).
+// disambig index = index of the matrix verb (where garden-path effect hits)
+
+const ITEMS = [
+  {id:"R1",
+   gp:  {words:["While","Jim","bathed","the","child","that","was","blond","and","pudgy","giggled","with","delight."], disambig:10, cond:"gp"},
+   ctrl:{words:["The","child","that","was","blond","and","pudgy","giggled","with","delight","while","Jim","bathed."], disambig:10, cond:"ctrl"},
+   q:"Did Jim bathe the child?", ans:false},
+
+  {id:"R2",
+   gp:  {words:["While","the","chimps","groomed","the","baboons","that","were","large","and","hairy","sat","in","the","grass."], disambig:11, cond:"gp"},
+   ctrl:{words:["The","baboons","that","were","large","and","hairy","sat","in","the","grass","while","the","chimps","groomed."], disambig:11, cond:"ctrl"},
+   q:"Did the chimps groom the baboons?", ans:false},
+
+  {id:"R3",
+   gp:  {words:["While","Frank","dried","off","the","car","that","was","red","and","shiny","sat","in","the","driveway."], disambig:11, cond:"gp"},
+   ctrl:{words:["The","car","that","was","red","and","shiny","sat","in","the","driveway","while","Frank","dried","off."], disambig:11, cond:"ctrl"},
+   q:"Did Frank dry off the car?", ans:false},
+
+  {id:"R4",
+   gp:  {words:["While","Betty","woke","up","the","neighbor","that","was","old","and","cranky","coughed","loudly."], disambig:11, cond:"gp"},
+   ctrl:{words:["The","neighbor","that","was","old","and","cranky","coughed","loudly","while","Betty","woke","up."], disambig:11, cond:"ctrl"},
+   q:"Did Betty wake up the neighbor?", ans:false},
+
+  {id:"R5",
+   gp:  {words:["While","the","thief","hid","the","jewelry","that","was","elegant","and","expensive","sparkled","brightly."], disambig:11, cond:"gp"},
+   ctrl:{words:["The","jewelry","that","was","elegant","and","expensive","sparkled","brightly","while","the","thief","hid."], disambig:11, cond:"ctrl"},
+   q:"Did the thief hide the jewelry?", ans:false},
+
+  {id:"R6",
+   gp:  {words:["While","Anna","dressed","the","baby","that","was","small","and","cute","spit","up","on","the","bed."], disambig:10, cond:"gp"},
+   ctrl:{words:["The","baby","that","was","small","and","cute","spit","up","on","the","bed","while","Anna","dressed."], disambig:10, cond:"ctrl"},
+   q:"Did Anna dress the baby?", ans:false},
+];
+
+// Build trial list: one GP and one CTRL per item, shuffled
+function buildTrials(){
+  let list=[];
+  ITEMS.forEach(item=>{
+    list.push({...item.gp, q:item.q, ans:item.ans, id:item.id});
+    list.push({...item.ctrl, q:item.q, ans:item.ans, id:item.id});
+  });
+  // shuffle
+  for(let i=list.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [list[i],list[j]]=[list[j],list[i]];
+  }
+  return list;
+}
+
+let trials=[], tidx=0, widx=0, wRTs=[], wStart=0;
+let curTrial=null, correct=0;
+let results={gp:[],ctrl:[]};
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function prog(pct){
+  document.getElementById('p1').style.width=pct+'%';
+  document.getElementById('p2').style.width=pct+'%';
+  document.getElementById('p3').style.width=pct+'%';
+}
+
+function nextTrial(){
+  if(tidx>=trials.length){showResults();return;}
+  if(tidx>0 && tidx%6===0 && tidx<trials.length){
+    // mid-point break could go here, skipping for 12-item mini task
+  }
+  curTrial=trials[tidx];
+  widx=0; wRTs=[];
+  document.getElementById('ctr').textContent=`${tidx+1} / ${trials.length}`;
+  prog((tidx/trials.length)*100);
+  show('s-fix');
+  setTimeout(()=>{show('s-trial');showWord();},600);
+}
+
+function showWord(){
+  const w=curTrial.words[widx];
+  document.getElementById('word-box').textContent=w;
+  wStart=performance.now();
+}
+
+function advance(){
+  const rt=performance.now()-wStart;
+  wRTs.push(rt);
+  widx++;
+  if(widx>=curTrial.words.length){recordTrial();showQ();}
+  else showWord();
+}
+
+function recordTrial(){
+  const di=curTrial.disambig;
+  const preSlice=wRTs.slice(Math.max(0,di-2),di);
+  const preRT=preSlice.length?preSlice.reduce((a,b)=>a+b,0)/preSlice.length:0;
+  const disambigRT=wRTs[di]||0;
+  const postSlice=wRTs.slice(di+1,di+3);
+  const postRT=postSlice.length?postSlice.reduce((a,b)=>a+b,0)/postSlice.length:0;
+  results[curTrial.cond].push({preRT,disambigRT,postRT});
+}
+
+function showQ(){
+  document.getElementById('q-text').textContent=curTrial.q;
+  prog(((tidx+1)/trials.length)*100);
+  show('s-q');
+}
+
+function answerQ(ans){
+  if(ans===curTrial.ans)correct++;
+  tidx++;
+  nextTrial();
+}
+
+function mean(arr){return arr.length?Math.round(arr.reduce((a,b)=>a+b,0)/arr.length):0;}
+function col(arr,key){return arr.map(r=>r[key]);}
+
+function showResults(){
+  document.getElementById('ctr').textContent='';
+  const gp=results.gp, ctrl=results.ctrl;
+  const gpPre=mean(col(gp,'preRT')), ctrlPre=mean(col(ctrl,'preRT'));
+  const gpDis=mean(col(gp,'disambigRT')), ctrlDis=mean(col(ctrl,'disambigRT'));
+  const gpPost=mean(col(gp,'postRT')), ctrlPost=mean(col(ctrl,'postRT'));
+  const acc=Math.round(correct/trials.length*100);
+  const slowdown=gpDis-ctrlDis;
+
+  document.getElementById('res').innerHTML=`
+  <div class="cards">
+    <div class="card"><div class="card-label">Comprehension accuracy</div><div class="card-val">${acc}%</div><div class="card-sub">${correct} / ${trials.length} correct</div></div>
+    <div class="card"><div class="card-label">Disambig slowdown (GP − ctrl)</div><div class="card-val" style="color:${slowdown>0?'#D85A30':'#1D9E75'}">${slowdown>0?'+':''}${slowdown} ms</div><div class="card-sub">garden-path processing cost</div></div>
+    <div class="card"><div class="card-label">GP avg disambig RT</div><div class="card-val gp-color">${gpDis} ms</div><div class="card-sub">subordinate-matrix (no comma)</div></div>
+    <div class="card"><div class="card-label">Control avg disambig RT</div><div class="card-val ctrl-color">${ctrlDis} ms</div><div class="card-sub">matrix-subordinate (no comma)</div></div>
+  </div>
+
+  <div class="chart-box">
+    <div class="chart-title">Mean RT by region and condition</div>
+    <canvas id="chart-main" height="200"></canvas>
+    <div class="legend">
+      <div class="legend-item"><div class="dot" style="background:#378ADD"></div>Garden-path (sub-matrix)</div>
+      <div class="legend-item"><div class="dot" style="background:#1D9E75"></div>Control (matrix-sub)</div>
+    </div>
+  </div>
+
+  <div class="chart-box">
+    <table class="rtable">
+      <thead><tr><th>Region</th><th>Garden-path</th><th>Control</th><th>Difference</th></tr></thead>
+      <tbody>
+        ${[['Pre-disambig',gpPre,ctrlPre],['Disambig word',gpDis,ctrlDis],['Post-disambig',gpPost,ctrlPost]].map(([label,g,c])=>{
+          const d=g-c;
+          return `<tr><td>${label}</td><td class="gp-color">${g} ms</td><td class="ctrl-color">${c} ms</td><td class="${d>0?'diff-pos':'diff-neg'}">${d>0?'+':''}${d} ms</td></tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+  </div>
+  `;
+
+  show('s-results');
+
+  setTimeout(()=>{
+    const ctx=document.getElementById('chart-main').getContext('2d');
+    new Chart(ctx,{type:'bar',data:{
+      labels:['Pre-disambig','Disambig','Post-disambig'],
+      datasets:[
+        {label:'Garden-path',data:[gpPre,gpDis,gpPost],backgroundColor:'#378ADD',borderRadius:4},
+        {label:'Control',data:[ctrlPre,ctrlDis,ctrlPost],backgroundColor:'#1D9E75',borderRadius:4}
+      ]
+    },options:{responsive:true,plugins:{legend:{display:false}},scales:{
+      y:{title:{display:true,text:'Mean RT (ms)',font:{size:12}},grid:{color:'rgba(0,0,0,0.05)'}},
+      x:{grid:{display:false}}
+    }}});
+  },150);
+}
+
+document.getElementById('start-btn').onclick=()=>{trials=buildTrials();nextTrial();};
+document.getElementById('yes-btn').onclick=()=>answerQ(true);
+document.getElementById('no-btn').onclick=()=>answerQ(false);
+document.getElementById('restart-btn').onclick=()=>{
+  tidx=0;widx=0;wRTs=[];results={gp:[],ctrl:[]};correct=0;trials=[];
+  show('s-intro');
+};
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&document.getElementById('s-trial').classList.contains('active')){e.preventDefault();advance();}
+});
+document.getElementById('s-trial').addEventListener('click',()=>{
+  if(document.getElementById('s-trial').classList.contains('active'))advance();
+});
+</script>
+</body>
+</html>
